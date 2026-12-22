@@ -179,40 +179,41 @@ Newly invited servers start **pending** and cannot use commands until an admin
 approves them with `/admin`. Admins are exempt from that gate so a server can be
 bootstrapped.
 
-## Deploy (Coolify + Cloudflare Tunnel)
+## Deploy (Dokploy + Cloudflare Tunnel)
 
-Deployed as a **Docker Compose** resource in Coolify, with a **Cloudflare Tunnel**
-terminating TLS at the edge (no public ports open on the host). Coolify's Traefik
-only serves HTTP and routes by `Host`; it must **not** request a Let's Encrypt
-certificate. The compose declares no Traefik labels and no custom networks on
-purpose — Coolify generates the router and the per-stack network from the UI
-domain. Do not re-add them.
+Deployed as a **Docker Compose** resource in Dokploy, with a **Cloudflare Tunnel**
+terminating TLS at the edge (no public ports open on the host). Dokploy's Traefik
+serves the domain over plain HTTP and routes by `Host`; it must **not** request a
+Let's Encrypt certificate for the public route. The compose declares no Traefik
+labels and no custom networks on purpose: Dokploy injects the labels and attaches
+the service to `dokploy-network` from the domain configured in the UI. Do not
+re-add them.
 
 ### 1. Create the resource
 
-In Coolify: **+ New → Docker Compose**, point it at this repo / `docker-compose.yml`.
-The domain goes on the **`server`** service.
+In Dokploy: **Create Service → Compose**, source GitHub, this repo, compose path
+`./docker-compose.yml`. Enable auto-deploy so pushes to `main` redeploy.
 
 ### 2. Environment variables
 
-Coolify auto-detects the `${VAR}` placeholders from the compose and lists them:
+Set them in the compose's **Environment** tab; the compose reads them through
+`${VAR}` placeholders:
 
 | Variable | Value | Notes |
 |---|---|---|
-| `DISCORD_TOKEN` | bot token | mark **Is Secret?** |
-| `DISCORD_CLIENT_ID` | application id | |
+| `DISCORD_TOKEN` | bot token | required |
+| `DISCORD_CLIENT_ID` | application id | only for `deploy:commands` |
 | `ADMIN_DISCORD_IDS` | comma-separated ids | optional |
 | `METRICS_TOKEN` | `openssl rand -hex 32` | optional; unset disables `/metrics` |
 | `ROOM_TTL_HOURS` | `24` | optional |
 
-### 3. Ingress: Coolify domain as HTTP, TLS via Cloudflare
+### 3. Ingress: Dokploy domain as HTTP, TLS via Cloudflare
 
-- Coolify → `server` service → **Domains**: `http://b2b.nxssie.dev` (**`http://`**, not
-  `https://`). This stops Traefik from requesting a Let's Encrypt cert and from
-  adding an http→https redirect (which would loop behind Cloudflare).
+- Dokploy → compose → **Domains**: host `b2b.nxssie.dev`, service `server`, port
+  `3001`, **HTTPS off**. This stops Traefik from requesting a Let's Encrypt cert
+  and from adding an http→https redirect (which would loop behind Cloudflare).
 - Cloudflare Zero Trust → Networks → Tunnels → your tunnel → **Public Hostname**
-  for `b2b.nxssie.dev` → Service `HTTP` → `http://localhost:80` (Traefik /
-  coolify-proxy on the host; use the host LAN IP if `cloudflared` runs elsewhere).
+  for `b2b.nxssie.dev` → Service `HTTP` → `http://<dokploy-host>:80` (Traefik).
   Leave the HTTP Host Header empty so the original host is preserved for Traefik.
 - Cloudflare → SSL/TLS → **Full**.
 
