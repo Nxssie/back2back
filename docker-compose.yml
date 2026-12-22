@@ -3,16 +3,17 @@ services:
     build:
       context: .
       dockerfile: packages/server/Dockerfile
-    # Internal only — Coolify's Traefik reverse-proxies to this port.
-    # Set the service's domain (https://b2b.nxssie.dev) in the Coolify UI;
-    # no published host port needed, no Traefik labels.
+    # Internal only — Dokploy's Traefik reverse-proxies to this port.
+    # Set the service's domain (b2b.nxssie.dev, port 3001) in the Dokploy UI;
+    # Dokploy injects the Traefik labels and dokploy-network at deploy time,
+    # so no published host port and no labels here.
     # NOTE: Traefik forwards every path, so /metrics is reachable from the
     # public domain. It fails closed without METRICS_TOKEN.
     expose:
       - "3001"
     volumes:
-      # Named volume: Coolify resolves it under the resource's managed storage
-      # and it survives redeploys without the convert-to-directory pitfalls.
+      # Named volume: it survives redeploys and avoids the bind-mount
+      # convert-to-directory pitfalls.
       - b2b_data:/app/data
     environment:
       - NODE_ENV=production
